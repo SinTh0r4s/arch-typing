@@ -1,45 +1,45 @@
 # poe _extra_args exists, but only if arguments exist. It thows an error if none are provided. Until it is fixed, these
-# tasks substitute '_extra_args' with 'environ.get["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []'
+# tasks substitute '_extra_args' with 'environ["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []'
 
 [tool.poe.tasks.format]
 help = "Formats the entire code base with ruff"
-cmd = "uv run ruff format $POE_EXTRA_ARGS"
+cmd = "ruff format $POE_EXTRA_ARGS"
 
 [tool.poe.tasks.lint]
 help = "Lints the entire code base with ruff"
-script = 'scripts.fix_cli_paths:ruff_with_output_format_full(["check"], *(environ.get["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []))'
+script = 'scripts.fix_cli_paths:ruff_with_output_format_full(["check"], *(environ["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []))'
 verbosity = -1 # script prints poe invokation
 
 [tool.poe.tasks.type]
 help = "Static type checks via basedpyright"
-script = 'scripts.fix_cli_paths:basedpyright(*(environ.get["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []))'
+script = 'scripts.fix_cli_paths:basedpyright(*(environ["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []))'
 verbosity = -1 # script prints poe invokation
 
 [tool.poe.tasks.check]
 help = "Lint & type in parallel"
-parallel =["lint", "type"]
+parallel = ["lint", "type"]
 
 [tool.poe.tasks.fix]
 help = "Ruff fixes all safely fixable issues"
-script = 'scripts.fix_cli_paths:ruff_with_output_format_full(["check", "--fix"], *(environ.get["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []))'
+script = 'scripts.fix_cli_paths:ruff_with_output_format_full(["check", "--fix"], *(environ["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []))'
 verbosity = -1 # script prints poe invokation
 
 [tool.poe.tasks.fix-unsafe]
 help = "Ruff fixes issues should work, but have breaking edgecases (risky)"
-script = 'scripts.fix_cli_paths:ruff_with_output_format_full(["check", "--unsafe-fixes"], *(environ.get["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []))'
+script = 'scripts.fix_cli_paths:ruff_with_output_format_full(["check", "--unsafe-fixes"], *(environ["POE_EXTRA_ARGS"].split(" ") if "POE_EXTRA_ARGS" in environ else []))'
 verbosity = -1 # script prints poe invokation
 
 [tool.poe.tasks.test]
 help = "Run unit tests and collect coverage information"
-cmd = "uv run coverage run -m pytest ./tests/ -v --color=yes $POE_EXTRA_ARGS"
+cmd = "coverage run -m pytest ./tests/ -v --color=yes $POE_EXTRA_ARGS"
 
 [tool.poe.tasks.coverage]
 help = "Show coverage report in terminal"
-cmd = "uv run coverage report $POE_EXTRA_ARGS"
+cmd = "coverage report $POE_EXTRA_ARGS"
 
 [tool.poe.tasks.coverage-html]
 help = "Renders html coverage report. It will update the existing report such that a reload in the browser will display the new report"
-cmd = "uv run coverage html $POE_EXTRA_ARGS"
+cmd = "coverage html $POE_EXTRA_ARGS"
 
 [tool.poe.tasks.coverage-html-show]
 help = "Opens the HTML report"

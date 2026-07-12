@@ -15,19 +15,33 @@ jobs:
         check:
           - name: formatting
             dir: packages/arch-typing
-            command: uvx --from poethepoet>=0.48.0 poe format --check
+            command: uvx "--from=poethepoet>=0.48.0" poe format --check
 
           - name: linting
             dir: packages/arch-typing
-            command: uvx --from poethepoet>=0.48.0 poe lint
+            command: uvx "--from=poethepoet>=0.48.0" poe lint
 
           - name: type checks
             dir: packages/arch-typing
-            command: uvx --from poethepoet>=0.48.0 poe type
+            command: uvx "--from=poethepoet>=0.48.0" poe type
 
           - name: unit tests
             dir: packages/arch-typing
-            command: uvx --from poethepoet>=0.48.0 poe test
+            command: uvx "--from=poethepoet>=0.48.0" poe test
+
+          - name: scripts
+            dir: packages/scripts
+            command: |
+              uvx "--from=poethepoet>=0.48.0" poe lint
+              uvx "--from=poethepoet>=0.48.0" poe type
+              uvx "--from=poethepoet>=0.48.0" poe test
+
+          - name: demo
+            dir: packages/demo
+            command: |
+              uvx "--from=poethepoet>=0.48.0" poe lint
+              uvx "--from=poethepoet>=0.48.0" poe type
+              uvx "--from=poethepoet>=0.48.0" poe test
 
           - name: scripts
             dir: packages/scripts
