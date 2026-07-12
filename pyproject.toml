@@ -34,7 +34,7 @@ demo = { workspace = true }
 scripts = { workspace = true }
 
 [tool.pytest]
-addopts = "--import-mode=importlib"  # to avoid import issues in monorepo
+addopts = ["--import-mode=importlib"]  # to avoid import issues in monorepo
 
 [tool.poe]
 executor = "uv"
