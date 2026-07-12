@@ -1,0 +1,21 @@
+line-length = 120
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "COM812",
+    "D",
+    "DOC",
+    "E501",  # line length enforced by formatter
+    "TD",
+]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[lint.extend-per-file-ignores]
+"tests/**/test_*.py" = ["PLR2004", "S101"]
+
+[format]
+quote-style = "double"
+indent-style = "space"
