@@ -1,0 +1,82 @@
+[project]
+name = "arch-typing"
+dynamic = ["version"]
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Johann Bernhardt"}
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.39.9",
+    "coverage>=7.15.0",
+    "pytest>=9.1.1",
+    "ruff>=0.15.21",
+]
+
+[tool.uv]
+required-version = ">=0.11.28"
+
+[build-system]
+requires = ["hatchling>=1.31.0,<2.0.0", "versioningit>=3.3.0,<4.0.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "versioningit"
+
+[tool.versioningit.vcs]
+method = "git"
+default-tag = "0.0.0"
+
+[tool.versioningit.format]
+distance = "{base_version}.post{distance}+{vcs_name}.{rev}"
+dirty = "{base_version}+dirty.{vcs_name}.{rev}.{build_date:%Y%m%d}"
+distance-dirty = "{base_version}.post{distance}+dirty.{vcs_name}.{rev}.{build_date:%Y%m%d}"
+
+[tool.poe]
+executor = "uv"
+include = ["poe-tasks.toml"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812",
+    "D",
+    "DOC",
+    "E501",
+    "TD",
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.extend-per-file-ignores]
+"tests/**/test_*.py" = ["PLR2004", "S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.basedpyright]
+typeCheckingMode = "strict"
+reportUnusedImport = "none"  # reported by ruff
+reportPrivateUsage = "none"  # reported by ruff
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+skip_covered = true
+omit = [
+    "tests/**/*",
+]
+
+[tool.coverage.html]
+title = "[Coverage] ArchTyping: unit tests"
+skip_covered = true

@@ -1,0 +1,37 @@
+name: pr-checks
+
+on:
+  push:
+    pull_request:
+      branches:
+        - '**'
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        check:
+          - name: formatting
+            command: uvx --from poethepoet poe format --dry
+          - name: linting
+            command: uvx --from poethepoet poe check
+          - name: unit tests
+            command: uvx --from poethepoet poe test
+
+    name: ${{ matrix.check.name }}
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          cache-dependency-glob: uv.lock
+
+      - name: install dependencies
+        run: uv sync --locked
+
+      - run: ${{ matrix.check.command }}
