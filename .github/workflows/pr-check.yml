@@ -14,13 +14,34 @@ jobs:
       matrix:
         check:
           - name: formatting
-            command: uvx --from poethepoet>=0.48.0 poe format --check
+            dir: packages/arch-typing
+            command: uvx "--from=poethepoet>=0.48.0" poe format --check
+
           - name: linting
-            command: uvx --from poethepoet>=0.48.0 poe lint
+            dir: packages/arch-typing
+            command: uvx "--from=poethepoet>=0.48.0" poe lint
+
           - name: type checks
-            command: uvx --from poethepoet>=0.48.0 poe type
+            dir: packages/arch-typing
+            command: uvx "--from=poethepoet>=0.48.0" poe type
+
           - name: unit tests
-            command: uvx --from poethepoet>=0.48.0 poe test
+            dir: packages/arch-typing
+            command: uvx "--from=poethepoet>=0.48.0" poe test
+
+          - name: scripts
+            dir: packages/scripts
+            command: |
+              uvx "--from=poethepoet>=0.48.0" poe lint
+              uvx "--from=poethepoet>=0.48.0" poe type
+              uvx "--from=poethepoet>=0.48.0" poe test
+
+          - name: demo
+            dir: packages/demo
+            command: |
+              uvx "--from=poethepoet>=0.48.0" poe lint
+              uvx "--from=poethepoet>=0.48.0" poe type
+              uvx "--from=poethepoet>=0.48.0" poe test
 
     name: ${{ matrix.check.name }}
 
@@ -35,5 +56,7 @@ jobs:
 
       - name: install dependencies
         run: uv sync --locked
+        working-directory: ${{ matrix.check.dir }}
 
       - run: ${{ matrix.check.command }}
+        working-directory: ${{ matrix.check.dir }}
