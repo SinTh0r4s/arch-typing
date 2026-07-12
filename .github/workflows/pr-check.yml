@@ -14,11 +14,11 @@ jobs:
       matrix:
         check:
           - name: formatting
-            command: uvx poe format --dry
+            command: uvx --from poethepoet poe format --dry
           - name: linting
-            command: uvx poe check
+            command: uvx --from poethepoet poe check
           - name: unit tests
-            command: uvx poe test
+            command: uvx --from poethepoet poe test
 
     name: ${{ matrix.check.name }}
 
