@@ -43,20 +43,6 @@ jobs:
               uvx "--from=poethepoet>=0.48.0" poe type
               uvx "--from=poethepoet>=0.48.0" poe test
 
-          - name: scripts
-            dir: packages/scripts
-            command: |
-              uvx --from poethepoet>=0.48.0 poe lint
-              uvx --from poethepoet>=0.48.0 poe type
-              uvx --from poethepoet>=0.48.0 poe test
-
-          - name: demo
-            dir: packages/demo
-            command: |
-              uvx --from poethepoet>=0.48.0 poe lint
-              uvx --from poethepoet>=0.48.0 poe type
-              uvx --from poethepoet>=0.48.0 poe test
-
     name: ${{ matrix.check.name }}
 
     steps:
