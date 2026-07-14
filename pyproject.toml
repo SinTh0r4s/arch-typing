@@ -52,7 +52,7 @@ cmd = "uv run cog -r pyproject.toml"
 # executionEnvironments as the tool has no better monorepo support yet
 typeCheckingMode = "strict"
 executionEnvironments = [
-    { root = "packages/arch-typing", reportUnusedImport = "none", reportPrivateUsage = "none" },
+    { root = "packages/arch-typing", extraPaths = ["packages/arch-typing/stubs"], reportUnusedImport = "none", reportPrivateUsage = "none" },
     { root = "packages/demo", reportUnusedImport = "none", reportPrivateUsage = "none" },
     { root = "packages/scripts", reportUnusedImport = "none", reportPrivateUsage = "none" }
 ]
