@@ -192,16 +192,16 @@ class _TranslationVisitor:
                 and decorator.callee.fullname == "arch_typing.markers.module"
             ):
                 module = _get_module_info(symbols, decorator, file)
+        inherited_references = {reference.type for reference in o.info.bases}
         self.classes[o.fullname] = Class(
             name=o.name,
             fullname=o.fullname,
             code_mapping=self._create_code_mapping(o),
             is_marked_contract=is_marked_contract,
+            inherited_types=[reference.fullname for reference in inherited_references],
             module=module,
         )
-        all_references = {reference.type for reference in o.info.bases}
-        all_references.add(o.info)
-        self._add_encountered(o.fullname, all_references)
+        self._add_encountered(o.fullname, inherited_references.union({o.info}))
 
     def visit_func_def(self, o: FuncDef) -> None:
         match o.type:
@@ -274,6 +274,7 @@ class _TranslationVisitor:
     def _resolve_references(self) -> None:
         for clazz in self.classes.values():
             self._get_namespace(_get_parent(clazz.fullname)).classes[clazz.name] = clazz
+            clazz.inherited_types = [self.classes.get(cast("str", target), target) for target in clazz.inherited_types]
 
         for property in self.properties.values():  # noqa: A001
             parent = _get_parent(property.fullname)

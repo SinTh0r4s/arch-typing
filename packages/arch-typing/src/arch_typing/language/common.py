@@ -50,6 +50,7 @@ class Class:
     name: str
     fullname: str
     code_mapping: CodeMapping | None = None
+    inherited_types: list[Class | str] = field(default_factory=list)
     constructor: Function | None = None
     methods: dict[str, Function] = field(default_factory=dict)
     properties: dict[str, Property] = field(default_factory=dict)
