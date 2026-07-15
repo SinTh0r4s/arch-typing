@@ -1,6 +1,6 @@
-{%- for function in namespace._functions %}
+{%- for function in namespace.functions %}
     {{ function.render() }}
 {%- endfor %}
-{%- for clazz in namespace._classes %}
+{%- for clazz in namespace.classes %}
     {{ clazz.render() }}
 {%- endfor %}

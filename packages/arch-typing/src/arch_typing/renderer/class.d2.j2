@@ -1,11 +1,17 @@
-{{ clazz._fullname }}: {
+{{ clazz.fullname }}: {
 shape: class
-label: {{ clazz._name }}
-{%- if clazz._constructor is not none %}
-    {{ clazz._constructor.render() }}
+{%- if clazz.is_part_of_contract %}
+    style: {
+    font-color: "#000000"
+    fill: "#FF0000"
+    }
+{%- endif %}
+label: {{ clazz.name }}
+{%- if clazz.constructor is not none %}
+    {{ clazz.constructor.render() }}
 {%- endif %}
 
-{%- for property in clazz._properties %}
+{%- for property in clazz.properties %}
     {{ property.render() }}
 {%- endfor %}
 

@@ -55,6 +55,7 @@ class Class:
     methods: dict[str, Function] = field(default_factory=dict)
     properties: dict[str, Property] = field(default_factory=dict)
     is_marked_contract: bool = False
+    belongs_to_contracts: set[str] = field(default_factory=set)
     module: Module | None = None
 
 

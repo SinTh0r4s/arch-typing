@@ -173,6 +173,7 @@ class _TranslationVisitor:
                 visitor = CallbackVisitor(self.visit_class_def, self.visit_func_def, self.visit_var)
                 visitor.visit(state.tree)
         self._resolve_references()
+        self._mark_transitive_contracts()
 
     def _create_code_mapping(self, o: ClassDef | FuncDef | Var) -> CodeMapping | None:
         if self._is_internal(o.fullname):
@@ -300,6 +301,11 @@ class _TranslationVisitor:
             for parameter in function.parameters:
                 parameter.types = [self.classes.get(cast("str", target), target) for target in parameter.types]
 
+    def _mark_transitive_contracts(self) -> None:
+        for clazz in self.classes.values():
+            if clazz.is_marked_contract:
+                _add_to_contract(clazz.fullname, clazz)
+
     def _unpack_referenced_type(self, type_: Type) -> set[TypeInfo]:
         match type_:
             case Instance():
@@ -320,6 +326,24 @@ class _TranslationVisitor:
                 return self._unpack_referenced_type(type_.alias.target) if type_.alias else set()
             case _:
                 return set()
+
+
+def _add_to_contract(contract_fullname: str, clazz: Class) -> None:
+    if contract_fullname in clazz.belongs_to_contracts:
+        return  # prevent loops
+
+    def add_classes(types: list[Class | str]) -> None:
+        for type_ in types:
+            if isinstance(type_, Class):
+                _add_to_contract(contract_fullname, type_)
+
+    clazz.belongs_to_contracts.add(contract_fullname)
+    for method in clazz.methods.values():
+        for parameter in method.parameters:
+            add_classes(parameter.types)
+        add_classes(method.return_types)
+    for prop in clazz.properties.values():
+        add_classes(prop.types)
 
 
 def _get_module_info(symbols: SymbolTable, decorator: CallExpr, file: Path) -> Module:
