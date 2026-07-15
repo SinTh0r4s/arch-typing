@@ -23,7 +23,7 @@ def contract[T](**kwargs: Unpack[Contract]) -> Callable[[T], T]: ...
 
 def contract[T](cls: T | None = None, **kwargs: Unpack[Contract]) -> T | Callable[[T], T]:
     def contract_decorator(type_: T) -> T:
-        type_.__arch_typing_contract = Contract(**kwargs)  # pyright: ignore[reportAttributeAccessIssue]
+        type_.__arch_typing_contract = Contract(**kwargs)  # pyright: ignore[reportAttributeAccessIssue]  # noqa: SLF001
         return type_
 
     if cls is None:
@@ -42,7 +42,7 @@ def module[T](module: Module, /) -> Callable[[T], T]: ...
 def module[T](metadata: str | Module, /) -> Callable[[T], T]:
     def module_decorator(type_: T) -> T:
         module = metadata if isinstance(metadata, Module) else Module(metadata, metadata)
-        type_.__arch_typing_module = module  # pyright: ignore[reportAttributeAccessIssue]
+        type_.__arch_typing_module = module  # pyright: ignore[reportAttributeAccessIssue]  # noqa: SLF001
         return type_
 
     return module_decorator
