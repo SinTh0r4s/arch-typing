@@ -181,6 +181,8 @@ class _TranslationVisitor:
         return None
 
     def visit_class_def(self, o: ClassDef, file: Path, symbols: SymbolTable) -> None:
+        if "<" in o.fullname:
+            return
         is_marked_contract = False
         module: Module | None = None
         for decorator in o.decorators:
@@ -262,7 +264,7 @@ class _TranslationVisitor:
 
     def _get_namespace(self, module_name: str) -> Namespace:
         if module_name not in self.namespaces:
-            name = module_name[: module_name.rfind(".")] if "." in module_name else module_name
+            name = module_name[module_name.rfind(".") + 1 :] if "." in module_name else module_name
             code_mapping = (
                 CodeMapping(file=_get_file_name(module_name), line=1, column=1)
                 if self._is_internal(module_name)

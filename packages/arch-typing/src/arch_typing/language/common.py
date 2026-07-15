@@ -3,10 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from arch_typing.markers import Module
-
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from arch_typing.markers import Module
 
 
 @dataclass
