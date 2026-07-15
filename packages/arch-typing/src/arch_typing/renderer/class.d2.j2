@@ -1,15 +1,15 @@
+{{ clazz._fullname }}: {
+shape: class
+label: {{ clazz._name }}
+{%- if clazz._constructor is not none %}
+    {{ clazz._constructor.render() }}
+{%- endif %}
 
-"{{ clazz._name }}": {
-    shape: class
-    {%- if clazz._constructor is not none %}
-        {{ clazz._constructor.render() }}
-    {%- endif %}
+{%- for property in clazz._properties %}
+    {{ property.render() }}
+{%- endfor %}
 
-    {%- for property in clazz._properties %}
-        {{ property.render() }}
-    {%- endfor %}
-
-    {%- for method in clazz.methods %}
-        {{ method.render() }}
-    {%- endfor %}
+{%- for method in clazz.methods %}
+    {{ method.render() }}
+{%- endfor %}
 }
