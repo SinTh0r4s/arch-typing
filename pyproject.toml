@@ -12,7 +12,6 @@ requires-python = ">=3.12"
 [dependency-groups]
 dev = [
     "basedpyright>=1.39.9",
-    "cogapp>=3.6.0",
     "coverage>=7.15.0",
     "pytest>=9.1.1",
     "ruff>=0.15.21",
@@ -34,26 +33,7 @@ demo = { workspace = true }
 scripts = { workspace = true }
 
 [tool.pytest]
-addopts = ["--import-mode=importlib"]  # to avoid import issues in monorepo
-
-[tool.poe]
-executor = "uv"
-
-[tool.poe.tasks.sync-pyright]
-help = "Sync settings for basedpyright LSP with individual packages"
-cmd = "uv run cog -r pyproject.toml"
-
-# [[[cog
-# from scripts.generate_pyright_lsp_config import collect_from_packages
-# cog.outl(collect_from_packages())
-# ]]]
-[tool.basedpyright]
-# BasedPyRight LSP requires a flattened config at the repository root. Individual packages are represented by
-# executionEnvironments as the tool has no better monorepo support yet
-typeCheckingMode = "strict"
-executionEnvironments = [
-    { root = "packages/arch-typing", extraPaths = ["packages/arch-typing/stubs"], reportUnusedImport = "none", reportPrivateUsage = "none" },
-    { root = "packages/demo", reportUnusedImport = "none", reportPrivateUsage = "none" },
-    { root = "packages/scripts", reportUnusedImport = "none", reportPrivateUsage = "none" }
+addopts = [
+    "-v",
+    "--import-mode=importlib"  # to avoid import issues in monorepo
 ]
-# [[[end]]]

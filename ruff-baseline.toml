@@ -6,7 +6,7 @@ ignore = [
     "COM812",
     "D",
     "DOC",
-    "E501",  # line length enforced by formatter
+    "E501", # line length enforced by formatter
     "TD",
 ]
 
@@ -14,7 +14,7 @@ ignore = [
 ban-relative-imports = "all"
 
 [lint.extend-per-file-ignores]
-"tests/**/test_*.py" = ["PLR2004", "S101"]
+"packages/*/tests/**/test_*.py" = ["PLR2004", "S101"]
 
 [format]
 quote-style = "double"

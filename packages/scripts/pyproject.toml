@@ -7,9 +7,7 @@ authors = [
     { name = "Johann Bernhardt" }
 ]
 requires-python = ">=3.12"
-dependencies = [
-    "tomlkit>=0.15.0",
-]
+dependencies = []
 
 [dependency-groups]
 dev = [

@@ -40,6 +40,8 @@ include = ["../../poe-tasks.toml"]
 extend = "../../ruff-baseline.toml"
 
 [tool.basedpyright]
+venvPath = "../.."
+venv = ".venv"
 typeCheckingMode = "strict"
 reportUnusedImport = "none"  # reported by ruff
 reportPrivateUsage = "none"  # reported by ruff
