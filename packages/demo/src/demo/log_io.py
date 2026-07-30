@@ -1,9 +1,16 @@
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 
 from arch_typing import contract
+
+_logger = logging.getLogger(__name__)
+
+
+def _helper(label: str) -> None:
+    pass
 
 
 class LogLevel(Enum):
