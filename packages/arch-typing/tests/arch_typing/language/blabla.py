@@ -1,0 +1,3 @@
+from tests.arch_typing.language.test_function_extractor import test_function_in_function
+
+test_function_in_function()

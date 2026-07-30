@@ -32,6 +32,7 @@ class Function:
     parameters: list[Parameter] = field(default_factory=list)
     return_types: list[Class | str] = field(default_factory=list)
     content_references: list[Class | Property | Function | str] = field(default_factory=list)
+    parent: Namespace | Class | Function | None = None
 
 
 # TODO: rework data model to represent overloaded functions
@@ -43,6 +44,7 @@ class Property:
     fullname: str
     code_mapping: CodeMapping | None = None
     types: list[Class | str] = field(default_factory=list)
+    parent: Namespace | Class | Function | None = None
 
 
 @dataclass
@@ -54,9 +56,11 @@ class Class:
     constructor: Function | None = None
     methods: dict[str, Function] = field(default_factory=dict)
     properties: dict[str, Property] = field(default_factory=dict)
+    classes: dict[str, Class] = field(default_factory=dict)
     is_marked_contract: bool = False
     belongs_to_contracts: set[str] = field(default_factory=set)
     module: Module | None = None
+    parent: Namespace | Class | None = None
 
 
 @dataclass
@@ -68,3 +72,4 @@ class Namespace:
     properties: dict[str, Property | str] = field(default_factory=dict)
     functions: dict[str, Function | str] = field(default_factory=dict)
     content_references: list[Class | Property | Function | str] = field(default_factory=list)
+    parent: Namespace | None = None

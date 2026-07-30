@@ -75,7 +75,7 @@ def gather_contracts(graph: Graph) -> set[TypeInfo]:
 
 
 def translate(path: Path) -> dict[str, Namespace]:
-    package_name, graph = _create_ast(path)
+    package_name, *graph = _create_ast(path)
     visitor = _TranslationVisitor(package_name, graph)
     visitor.gather_elements()
     return visitor.namespaces
@@ -276,27 +276,42 @@ class _TranslationVisitor:
 
     def _resolve_references(self) -> None:
         for clazz in self.classes.values():
-            self._get_namespace(_get_parent(clazz.fullname)).classes[clazz.name] = clazz
+            parent = _get_parent(clazz.fullname)
+            if parent in self.classes:
+                self.classes[parent].classes[clazz.name] = clazz
+                clazz.parent = self.classes[parent]
+            else:
+                namespace = self._get_namespace(parent)
+                namespace.classes[clazz.name] = clazz
+                clazz.parent = namespace
             clazz.inherited_types = [self.classes.get(cast("str", target), target) for target in clazz.inherited_types]
 
-        for property in self.properties.values():  # noqa: A001
-            parent = _get_parent(property.fullname)
+        for prop in self.properties.values():  # noqa: A001
+            parent = _get_parent(prop.fullname)
             if parent in self.functions:
-                self.functions[parent].content_references.append(property)
+                self.functions[parent].content_references.append(prop)
+                prop.parent = self.functions[parent]
             elif parent in self.classes:
-                self.classes[parent].properties[property.name] = property
+                self.classes[parent].properties[prop.name] = prop
+                prop.parent = self.classes[parent]
             else:
-                self._get_namespace(parent).properties[property.name] = property
-            property.types = [self.classes.get(cast("str", target), target) for target in property.types]
+                namespace = self._get_namespace(parent)
+                namespace.properties[prop.name] = prop
+                prop.parent = namespace
+            prop.types = [self.classes.get(cast("str", target), target) for target in prop.types]
 
         for function in self.functions.values():
             parent = _get_parent(function.fullname)
             if parent in self.functions:
                 self.functions[parent].content_references.append(function)
+                function.parent = self.functions[parent]
             elif parent in self.classes:
                 self.classes[parent].methods[function.name] = function
+                function.parent = self.classes[parent]
             else:
-                self._get_namespace(parent).functions[function.name] = function
+                namespace = self._get_namespace(parent)
+                namespace.functions[function.name] = function
+                function.parent = namespace
             function.return_types = [self.classes.get(cast("str", target), target) for target in function.return_types]
             for parameter in function.parameters:
                 parameter.types = [self.classes.get(cast("str", target), target) for target in parameter.types]
