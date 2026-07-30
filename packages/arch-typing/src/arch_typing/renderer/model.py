@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING
 
 from jinja2 import Environment, PackageLoader
 
-from arch_typing.language.common import Class, Function, Namespace
+from arch_typing.language.common import Class, Function, Namespace, Property
 
 if TYPE_CHECKING:
-    from arch_typing.language.common import Parameter, Property
+    from arch_typing.language.common import Parameter
 
 
 _JINJA_ENV = Environment(loader=PackageLoader("arch_typing", "renderer"))  # noqa: S701
@@ -44,6 +44,32 @@ def _escape_fullname(fullname: str) -> str:
     return f'"{'"."'.join(fullname.split("."))}"'
 
 
+def _referrable_function_parent(function: Function) -> str:
+    def find_parent(parent: Namespace | Class | Function | None) -> str:
+        while not isinstance(parent, Namespace):
+            if isinstance(parent, Class):
+                return _escape_fullname(parent.fullname)
+            if isinstance(parent, Function) and isinstance(parent.parent, Namespace):
+                return _escape_fullname(parent.fullname)
+            parent = parent.parent  # pyright: ignore[reportOptionalMemberAccess] - can only be None for root namespaces
+
+        return _escape_fullname(parent.fullname)
+
+    return find_parent(function.parent)
+
+
+def _map_to_reference(item: Namespace | Class | Function | Property | str) -> str:
+    match item:
+        case Namespace() | Class():
+            return _escape_fullname(item.fullname)
+        case Function():
+            return _escape_fullname(_referrable_function_parent(item))
+        case Property():
+            return _escape_fullname(item.parent.fullname)  # pyright: ignore[reportOptionalMemberAccess] - can only be None for root namespaces
+        case str():
+            return _escape_fullname(item)
+
+
 class D2Property:
     def __init__(self, prop: Property) -> None:
         self._property = prop
@@ -73,7 +99,6 @@ class D2Parameter:
 class D2Method:
     def __init__(self, function: Function) -> None:
         self._function = function
-        # TODO: content_references
 
     @cached_property
     def _parameters(self) -> list[D2Parameter]:
@@ -91,6 +116,10 @@ class D2Method:
         for parameter in self._parameters:
             types += parameter.dependencies
         return types
+
+    @property
+    def content_dependencies(self) -> list[str]:
+        return [_map_to_reference(dependency) for dependency in self._function.content_references]
 
 
 class D2Class:
@@ -138,6 +167,16 @@ class D2Class:
             types += method.dependencies
         return "\n".join([f"{self.fullname} -> {type_}" for type_ in set(types) if not is_stdlib_package(type_)])
 
+    def _render_content_dependencies(self) -> str:
+        return "\n".join(
+            [
+                f"{self.fullname} -> {dependency}"
+                for method in self.methods
+                for dependency in method.content_dependencies
+                if not is_stdlib_package(dependency)
+            ]
+        )
+
     def _render_inheritances(self) -> str:
         types = [type_ for type_ in _to_str(self._class.inherited_types) if not type_.startswith("builtins.")]
         return "\n".join(
@@ -153,7 +192,6 @@ class D2Function:
 
     def __init__(self, function: Function) -> None:
         self._function = function
-        # TODO: content_references
 
     @cached_property
     def _parameters(self) -> list[D2Parameter]:
@@ -173,11 +211,15 @@ class D2Function:
         return self._template.render(function=self)
 
     @property
-    def dependencies(self) -> list[str]:  # TODO: add rendering
+    def dependencies(self) -> list[str]:
         types = _to_str(self._function.return_types)
         for parameter in self._parameters:
             types += parameter.dependencies
-        return types
+        return [_escape_fullname(type_) for type_ in types]
+
+    @property
+    def content_dependencies(self) -> list[str]:
+        return [_map_to_reference(dependency) for dependency in self._function.content_references]
 
 
 class D2Namespace:
@@ -185,7 +227,10 @@ class D2Namespace:
 
     def __init__(self, namespace: Namespace) -> None:
         self._namespace = namespace
-        # TODO: content_references
+
+    @property
+    def fullname(self) -> str:
+        return _escape_fullname(self._namespace.fullname)
 
     @property
     def classes(self) -> list[D2Class]:
@@ -196,6 +241,14 @@ class D2Namespace:
         return [
             D2Function(function) for function in self._namespace.functions.values() if isinstance(function, Function)
         ]
+
+    @property
+    def content_dependencies(self) -> list[str]:
+        return [_map_to_reference(dependency) for dependency in self._namespace.content_references]
+
+    @cached_property
+    def properties(self) -> list[D2Property]:
+        return [D2Property(prop) for prop in self._namespace.properties.values() if isinstance(prop, Property)]
 
     def render(self) -> str:
         return self._template.render(namespace=self)

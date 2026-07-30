@@ -1,6 +1,14 @@
+{{ namespace.fullname }}: {
+{%- for property in namespace.properties %}
+    {{ property.render() }}
+{%- endfor %}
+}
 {%- for function in namespace.functions %}
     {{ function.render() }}
 {%- endfor %}
 {%- for clazz in namespace.classes %}
     {{ clazz.render() }}
+{%- endfor %}
+{%- for dependency in namespace.content_dependencies %}
+    {{ namespace.fullname }} -> {{ dependency }}
 {%- endfor %}

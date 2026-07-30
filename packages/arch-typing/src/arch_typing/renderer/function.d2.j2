@@ -2,3 +2,9 @@
 shape: hexagon
 label: {{ function.render_signature() }}
 }
+{%- for dependency in function.dependencies %}
+    {{ function.fullname }} -> {{ dependency }}
+{%- endfor %}
+{%- for dependency in function.content_dependencies %}
+    {{ function.fullname }} -> {{ dependency }}
+{%- endfor %}
