@@ -34,6 +34,10 @@ class PropertyFact:
     def referenced_types(self) -> set[str]:
         return set(self.types)
 
+    @property
+    def scopeFullname(self) -> str:
+        return self.fullname
+
 
 @dataclass
 class ParameterFact:
@@ -62,6 +66,10 @@ class FunctionFact:
             types.update(parameter.types)
         return types
 
+    @property
+    def scopeFullname(self) -> str:
+        return self.fullname
+
 
 @dataclass
 class ClassFact:
@@ -77,6 +85,10 @@ class ClassFact:
     def referenced_types(self) -> set[str]:
         return set(self.inheritedTypes)
 
+    @property
+    def scopeFullname(self) -> str:
+        return self.fullname
+
 
 @dataclass
 class NamespaceFact:
@@ -89,11 +101,21 @@ class NamespaceFact:
     def referenced_types(self) -> set[str]:
         return set()
 
+    @property
+    def name(self) -> str:
+        if "." in self.fullname:
+            return self.fullname.split(".")[-1]
+        return self.fullname
+
+    @property
+    def scopeFullname(self) -> str:
+        return self.fullname
+
 
 @dataclass
 class AccessDependencyFact:
     type: Literal["access_dependency"]
-    fullname: str
+    scopeFullname: str
     typeStr: str
     types: list[str]
     reference: CodeReference
@@ -106,7 +128,7 @@ class AccessDependencyFact:
 @dataclass
 class CallDependencyFact:
     type: Literal["call_dependency"]
-    fullname: str
+    scopeFullname: str
     returnTypeStr: str
     returnTypes: list[str]
     reference: CodeReference

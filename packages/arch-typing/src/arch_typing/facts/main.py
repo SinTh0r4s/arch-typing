@@ -3,9 +3,9 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from arch_typing.facts.builder import build_vast
 from arch_typing.facts.config import Config, UserConfig
 from arch_typing.facts.raw_facts import load
-from arch_typing.facts.vast import build_vast
 
 
 def _set_up_logging() -> None:
