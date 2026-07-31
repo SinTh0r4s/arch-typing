@@ -26,6 +26,7 @@ class AccessDependency:
 @dataclass
 class Property:
     name: str
+    fullname: str
     reference: CodeReference
     is_static: bool
     is_public: bool
@@ -36,6 +37,7 @@ class Property:
 @dataclass
 class Parameter:
     name: str
+    reference: CodeReference
     type_str: str
     types: list[Class | Unknown] = field(default_factory=list)
 
@@ -43,6 +45,7 @@ class Parameter:
 @dataclass
 class Function:
     name: str
+    fullname: str
     reference: CodeReference
     is_static: bool
     is_async: bool
@@ -57,6 +60,7 @@ class Function:
 @dataclass
 class Class:
     name: str
+    fullname: str
     reference: CodeReference
     is_public: bool
     is_contract: bool
@@ -72,6 +76,7 @@ class Class:
 @dataclass
 class Namespace:
     name: str
+    fullname: str
     reference: CodeReference
     namespaces: list[Namespace] = field(default_factory=list)
     unknowns: list[Unknown] = field(default_factory=list)
@@ -84,6 +89,7 @@ class Namespace:
 
 @dataclass
 class Unknown:
+    name: str
     fullname: str
     namespaces: list[Namespace] = field(default_factory=list)
     unknowns: list[Unknown] = field(default_factory=list)

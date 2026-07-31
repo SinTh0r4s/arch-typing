@@ -7,6 +7,7 @@ from arch_typing.facts.raw_facts import (
     AccessDependencyFact,
     CallDependencyFact,
     ClassFact,
+    CodeReference,
     Fact,
     FunctionFact,
     NamespaceFact,
@@ -23,6 +24,8 @@ from arch_typing.facts.vast import (
     Unknown,
     Vast,
 )
+
+__all__ = ["build_vast"]
 
 _logger = logging.getLogger(__name__)
 
@@ -82,14 +85,17 @@ class VastBuilder:
 
     def _step1_create_objects(self, facts: SortedFacts) -> None:
         for namespace_fact in facts.namespaces:
-            self.namespaces[namespace_fact.fullname] = Namespace(namespace_fact.name, namespace_fact.reference)
+            self.namespaces[namespace_fact.fullname] = Namespace(
+                namespace_fact.name, namespace_fact.fullname, namespace_fact.reference
+            )
         for class_fact in facts.classes:
             self.classes[class_fact.fullname] = Class(
-                class_fact.name, class_fact.reference, class_fact.isPublic, class_fact.isContract
+                class_fact.name, class_fact.fullname, class_fact.reference, class_fact.isPublic, class_fact.isContract
             )
         for function_fact in facts.functions:
             self.functions[function_fact.fullname] = Function(
                 function_fact.name,
+                function_fact.fullname,
                 function_fact.reference,
                 function_fact.isStatic,
                 function_fact.isAsync,
@@ -99,33 +105,41 @@ class VastBuilder:
         for property_fact in facts.properties:
             self.properties[property_fact.fullname] = Property(
                 property_fact.name,
+                property_fact.fullname,
                 property_fact.reference,
                 property_fact.isStatic,
                 property_fact.isPublic,
                 property_fact.typeStr,
             )
 
-    def _get_object(self, scope_fullname: str) -> Namespace | Class | Function | Unknown:
+    def _get_object(self, scope_fullname: str) -> Namespace | Class | Function | None:
         if scope_fullname in self.functions:
             return self.functions[scope_fullname]
         if scope_fullname in self.classes:
             return self.classes[scope_fullname]
         if scope_fullname in self.namespaces:
             return self.namespaces[scope_fullname]
+        return None
+
+    def _get_object_or_unknown(self, scope_fullname: str) -> Namespace | Class | Function | Unknown:
+        obj = self._get_object(scope_fullname)
+        if obj is not None:
+            return obj
         if scope_fullname not in self.unknowns:
-            self.unknowns[scope_fullname] = Unknown(scope_fullname)
+            self.unknowns[scope_fullname] = Unknown(scope_fullname.split(".")[0], scope_fullname)
         return self.unknowns[scope_fullname]
 
     def _get_parent(self, child_fullname: str) -> Namespace | Class | Function | Unknown | None:
-        if "." in child_fullname:
-            return self._get_object(child_fullname[: child_fullname.rfind(".")])
-        return None
+        parent_fullname = _get_parent_fullname(child_fullname)
+        if parent_fullname is None:
+            return None
+        return self._get_object_or_unknown(parent_fullname)
 
     def _resolve_type_reference(self, reference_fullname: str) -> Class | Unknown:
         if reference_fullname in self.classes:
             return self.classes[reference_fullname]
         if reference_fullname not in self.unknowns:
-            self.unknowns[reference_fullname] = Unknown(reference_fullname)
+            self.unknowns[reference_fullname] = Unknown(reference_fullname.split(".")[0], reference_fullname)
         return self.unknowns[reference_fullname]
 
     def _resolve_call_reference(self, reference_fullname: str) -> Class | Function | Unknown:
@@ -134,7 +148,7 @@ class VastBuilder:
         if reference_fullname in self.functions:
             return self.functions[reference_fullname]
         if reference_fullname not in self.unknowns:
-            self.unknowns[reference_fullname] = Unknown(reference_fullname)
+            self.unknowns[reference_fullname] = Unknown(reference_fullname.split(".")[0], reference_fullname)
         return self.unknowns[reference_fullname]
 
     def _resolve_access_reference(self, reference_fullname: str) -> Namespace | Class | Function | Property | Unknown:
@@ -147,7 +161,7 @@ class VastBuilder:
         if reference_fullname in self.properties:
             return self.properties[reference_fullname]
         if reference_fullname not in self.unknowns:
-            self.unknowns[reference_fullname] = Unknown(reference_fullname)
+            self.unknowns[reference_fullname] = Unknown(reference_fullname.split(".")[0], reference_fullname)
         return self.unknowns[reference_fullname]
 
     def _step2_resolve_references(self, facts: SortedFacts) -> None:  # noqa: C901
@@ -163,6 +177,7 @@ class VastBuilder:
                 function.parameters = [
                     Parameter(
                         parameter.name,
+                        parameter.reference,
                         parameter.typeStr,
                         [self._resolve_type_reference(parameter_type) for parameter_type in parameter.types],
                     )
@@ -174,7 +189,7 @@ class VastBuilder:
             property_.types = [self._resolve_type_reference(property_type) for property_type in property_fact.types]
 
         for call_fact in facts.call_dependency_facts:
-            parent = self._get_object(call_fact.scopeFullname)
+            parent = self._get_object_or_unknown(call_fact.scopeFullname)
             for reference_fullname in call_fact.referenced_types:
                 if reference_fullname not in parent.call_dependencies:
                     parent.call_dependencies[reference_fullname] = CallDependency(
@@ -183,7 +198,7 @@ class VastBuilder:
                 parent.call_dependencies[reference_fullname].references.add(call_fact.reference)
 
         for access_fact in facts.access_dependency_facts:
-            parent = self._get_object(access_fact.scopeFullname)
+            parent = self._get_object_or_unknown(access_fact.scopeFullname)
             for reference_fullname in access_fact.types:
                 if reference_fullname not in parent.access_dependencies:
                     parent.access_dependencies[reference_fullname] = AccessDependency(
@@ -241,29 +256,102 @@ class VastBuilder:
         while remaining_unknowns:
             fullname = remaining_unknowns.pop()
             unknown = self.unknowns[fullname]
-            if "." not in fullname:
+            parent_fullname = _get_parent_fullname(fullname)
+            if parent_fullname is None:
                 continue
-            parent_fullname = fullname[: fullname.find(".")]
-            if parent_fullname in self.functions:
-                self.unreachables[fullname] = unknown
-            if parent_fullname in self.classes:
-                self.classes[parent_fullname].unknowns.append(unknown)
-            if parent_fullname in self.namespaces:
-                self.namespaces[parent_fullname].unknowns.append(unknown)
-            if parent_fullname not in self.unknowns:
-                remaining_unknowns.append(parent_fullname)
-                self.unknowns[parent_fullname] = Unknown(parent_fullname)
-            self.unknowns[parent_fullname].unknowns.append(unknown)
+            parent = self._get_object(parent_fullname)
+            match parent:
+                case Function():
+                    self.unreachables[fullname] = unknown
+                case Class() | Namespace():
+                    parent.unknowns.append(unknown)
+                case None:
+                    if parent_fullname not in self.unknowns:
+                        remaining_unknowns.append(parent_fullname)
+                        self.unknowns[parent_fullname] = Unknown(parent_fullname.split(".")[0], parent_fullname)
+                    self.unknowns[parent_fullname].unknowns.append(unknown)
 
     def _step5_reduce_unreachables(self) -> None:
-        pass
+        for fullname, unreachable in self.unreachables.items():
+            self._reduce(self._get_visible_parent(fullname), unreachable)
+
+    def _get_visible_parent(self, child_fullname: str) -> Function:
+        fullname = _get_parent_fullname(child_fullname)
+        while fullname is not None:
+            obj = self._get_object(fullname)
+            if obj is None and fullname in self.unknowns:
+                obj = self.unknowns[fullname]
+            if obj is not None and fullname not in self.unreachables:
+                if not isinstance(obj, Function):
+                    msg = "Should not be reachable. Only a function ands reachability"
+                    raise ValueError(msg)
+                return obj
+            fullname = _get_parent_fullname(fullname)
+        msg = f"Unreachable child '{child_fullname}' has no resolved parent!"
+        raise ValueError(msg)
+
+    def _reduce(self, parent: Function, unreachable: Property | Function | Class | Unknown | Namespace) -> None:  # noqa: C901, PLR0912
+        def add_access(type_: Class | Unknown, reference: CodeReference) -> None:
+            if type_.fullname not in parent.access_dependencies:
+                parent.access_dependencies[type_.fullname] = AccessDependency(type_)
+            parent.access_dependencies[type_.fullname].references.add(reference)
+
+        match unreachable:
+            case Namespace():
+                msg = "Must not be reached"
+                raise ValueError(msg)
+            case Property():
+                for property_type in unreachable.types:
+                    add_access(property_type, unreachable.reference)
+            case Function():
+                for return_type in unreachable.return_types:
+                    add_access(return_type, unreachable.reference)
+                for parameter in unreachable.parameters:
+                    for parameter_type in parameter.types:
+                        add_access(parameter_type, parameter.reference)
+            case Class():
+                for inherited_type in unreachable.inherited_types:
+                    add_access(inherited_type, unreachable.reference)
+                for unknown in unreachable.unknowns:
+                    self._reduce(parent, unknown)
+                for child_class in unreachable.classes:
+                    self._reduce(parent, child_class)
+                for function in unreachable.functions:
+                    self._reduce(parent, function)
+                for property_ in unreachable.properties:
+                    self._reduce(parent, property_)
+            case Unknown():
+                for unknown in unreachable.unknowns:
+                    self._reduce(parent, unknown)
+                for child_class in unreachable.classes:
+                    self._reduce(parent, child_class)
+                for function in unreachable.functions:
+                    self._reduce(parent, function)
+                for property_ in unreachable.properties:
+                    self._reduce(parent, property_)
+        for fullname, access_dependency in parent.access_dependencies.items():
+            if fullname in parent.access_dependencies:
+                parent.access_dependencies[fullname].references.update(access_dependency.references)
+            else:
+                parent.access_dependencies[fullname] = access_dependency
+        for fullname, call_dependency in parent.call_dependencies.items():
+            if fullname in parent.access_dependencies:
+                parent.call_dependencies[fullname].references.update(call_dependency.references)
+            else:
+                parent.call_dependencies[fullname] = call_dependency
+
+
+def _get_parent_fullname(child_fullname: str) -> str | None:
+    if "." in child_fullname:
+        return child_fullname[: child_fullname.rfind(".")]
+    return None
 
 
 def build_vast(config: Config, facts: list[Fact]) -> Vast:
-    return VastBuilder().build(SortedFacts().accept(filter_stable_dependencies(facts, config)))
+    return VastBuilder().build(SortedFacts().accept(_filter_stable_dependencies(facts, config)))
 
 
-def filter_stable_dependencies(facts: list[Fact], config: Config) -> list[Fact]:
+def _filter_stable_dependencies(facts: list[Fact], config: Config) -> list[Fact]:
     _logger.debug("filter_stable_dependencies - starting with %i facts", len(facts))
     references_by_unstable_dependency: set[str] = set()
     relevant_dependencyies: list[Fact] = []

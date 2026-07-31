@@ -44,6 +44,7 @@ class ParameterFact:
     name: str
     typeStr: str
     types: list[str]
+    reference: CodeReference
 
 
 @dataclass
