@@ -1,9 +1,9 @@
 # ruff: noqa: N815
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal, Union
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, Field
 from pydantic.dataclasses import dataclass
 
 if TYPE_CHECKING:
@@ -59,6 +59,7 @@ class FunctionFact:
     isStatic: bool
     isAsync: bool
     isPublic: bool
+    isConstructor: bool
 
     @property
     def referenced_types(self) -> set[str]:
@@ -130,6 +131,7 @@ class AccessDependencyFact:
 class CallDependencyFact:
     type: Literal["call_dependency"]
     scopeFullname: str
+    targetFullname: str
     returnTypeStr: str
     returnTypes: list[str]
     reference: CodeReference
@@ -139,7 +141,10 @@ class CallDependencyFact:
         return set(self.returnTypes)
 
 
-type Fact = PropertyFact | FunctionFact | ClassFact | NamespaceFact | AccessDependencyFact | CallDependencyFact
+type Fact = Annotated[
+    Union[PropertyFact, FunctionFact, ClassFact, NamespaceFact, AccessDependencyFact, CallDependencyFact],
+    Field(discriminator="type"),
+]
 
 
 _adapter = TypeAdapter(list[Fact])

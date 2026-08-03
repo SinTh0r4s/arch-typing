@@ -13,7 +13,8 @@ _logger = logging.getLogger(__name__)
 
 @dataclass
 class CallDependency:
-    return_type: Class | Unknown
+    target: Function | Class | Unknown
+    return_types: list[Class | Unknown]
     references: set[CodeReference] = field(default_factory=set)
 
 
@@ -50,11 +51,13 @@ class Function:
     is_static: bool
     is_async: bool
     is_public: bool
+    is_constructor: bool
     return_type_str: str
     return_types: list[Class | Unknown] = field(default_factory=list)
     parameters: list[Parameter] = field(default_factory=list)
     call_dependencies: dict[str, CallDependency] = field(default_factory=dict)
     access_dependencies: dict[str, AccessDependency] = field(default_factory=dict)
+    called_by: dict[str, Function | Class | Namespace | Unknown] = field(default_factory=dict)
 
 
 @dataclass
@@ -100,4 +103,8 @@ class Unknown:
     access_dependencies: dict[str, AccessDependency] = field(default_factory=dict)
 
 
-type Vast = dict[str, Namespace]
+@dataclass
+class Vast:
+    root_namespaces: dict[str, Namespace]
+    classes: dict[str, Class]
+    functions: dict[str, Function]

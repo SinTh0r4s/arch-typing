@@ -76,12 +76,20 @@ class VastBuilder:
         self._step1_create_objects(facts)
         self._step2_resolve_references(facts)
         self._step3_link_to_parents(facts)
-        self._step4_link_unknowns_to_parents()
-        self._step5_reduce_unreachables()
+        self._step4_add_missing_default_constructors()
+        self._step5_link_unknowns_to_parents()
+        self._step6_reduce_unreachables()
+        self._step7_add_called_by()
 
-        return {
-            namespace.name: namespace for fullname, namespace in self.namespaces.items() if namespace.name == fullname
-        }
+        return Vast(
+            {
+                namespace.name: namespace
+                for fullname, namespace in self.namespaces.items()
+                if namespace.name == fullname
+            },
+            self.classes,
+            self.functions,
+        )
 
     def _step1_create_objects(self, facts: SortedFacts) -> None:
         for namespace_fact in facts.namespaces:
@@ -100,6 +108,7 @@ class VastBuilder:
                 function_fact.isStatic,
                 function_fact.isAsync,
                 function_fact.isPublic,
+                function_fact.isConstructor,
                 function_fact.returnTypeStr,
             )
         for property_fact in facts.properties:
@@ -190,12 +199,17 @@ class VastBuilder:
 
         for call_fact in facts.call_dependency_facts:
             parent = self._get_object_or_unknown(call_fact.scopeFullname)
-            for reference_fullname in call_fact.referenced_types:
-                if reference_fullname not in parent.call_dependencies:
-                    parent.call_dependencies[reference_fullname] = CallDependency(
+            target = self._get_object_or_unknown(call_fact.targetFullname)
+            assert not isinstance(target, Namespace)
+            if call_fact.targetFullname not in parent.call_dependencies:
+                parent.call_dependencies[call_fact.targetFullname] = CallDependency(
+                    target,
+                    [
                         self._resolve_type_reference(reference_fullname)
-                    )
-                parent.call_dependencies[reference_fullname].references.add(call_fact.reference)
+                        for reference_fullname in call_fact.referenced_types
+                    ],
+                )
+            parent.call_dependencies[call_fact.targetFullname].references.add(call_fact.reference)
 
         for access_fact in facts.access_dependency_facts:
             parent = self._get_object_or_unknown(access_fact.scopeFullname)
@@ -251,7 +265,28 @@ class VastBuilder:
                 case None:
                     _logger.warning("Property '%s' is also a root namespace -> discarded", property_fact.fullname)
 
-    def _step4_link_unknowns_to_parents(self) -> None:
+    def _step4_add_missing_default_constructors(self) -> None:
+        for class_ in self.classes.values():
+            has_constructor = False
+            for function in class_.functions:
+                if function.is_constructor:
+                    has_constructor = True
+            if not has_constructor:
+                class_.functions.append(
+                    Function(
+                        "<constructor>",
+                        f"{class_.fullname}.<constructor>",
+                        class_.reference,  # incorrect, but current data model cannot handle anything else
+                        return_type_str=class_.fullname,
+                        return_types=[class_],
+                        is_static=False,
+                        is_constructor=True,
+                        is_async=False,
+                        is_public=True,
+                    )
+                )
+
+    def _step5_link_unknowns_to_parents(self) -> None:
         remaining_unknowns = list(self.unknowns.keys())
         while remaining_unknowns:
             fullname = remaining_unknowns.pop()
@@ -271,7 +306,7 @@ class VastBuilder:
                         self.unknowns[parent_fullname] = Unknown(parent_fullname.split(".")[0], parent_fullname)
                     self.unknowns[parent_fullname].unknowns.append(unknown)
 
-    def _step5_reduce_unreachables(self) -> None:
+    def _step6_reduce_unreachables(self) -> None:
         for fullname, unreachable in self.unreachables.items():
             self._reduce(self._get_visible_parent(fullname), unreachable)
 
@@ -339,6 +374,31 @@ class VastBuilder:
                 parent.call_dependencies[fullname].references.update(call_dependency.references)
             else:
                 parent.call_dependencies[fullname] = call_dependency
+
+    def _step7_add_called_by(self) -> None:
+        def add_call(source: Namespace | Unknown | Class | Function, call: CallDependency) -> None:
+            match call.target:
+                case Function():
+                    call.target.called_by[source.fullname] = source
+                case Class():  # potential to improve here: signature match to handle overloading
+                    for function in call.target.functions:
+                        if function.is_constructor:
+                            function.called_by[source.fullname] = source
+                case Unknown():
+                    pass
+
+        for namespace in self.namespaces.values():
+            for call in namespace.call_dependencies.values():
+                add_call(namespace, call)
+        for unknown in self.unknowns.values():
+            for call in unknown.call_dependencies.values():
+                add_call(unknown, call)
+        for class_ in self.classes.values():
+            for call in class_.call_dependencies.values():
+                add_call(class_, call)
+        for function in self.functions.values():
+            for call in function.call_dependencies.values():
+                add_call(function, call)
 
 
 def _get_parent_fullname(child_fullname: str) -> str | None:

@@ -118,4 +118,4 @@ def _format_container(level: int, container: Namespace | Unknown) -> list[str]:
 
 
 def vast_to_str(vast: Vast) -> str:
-    return "\n".join("\n".join(_format_container(0, container)) for container in vast.values())
+    return "\n".join("\n".join(_format_container(0, container)) for container in vast.root_namespaces.values())
