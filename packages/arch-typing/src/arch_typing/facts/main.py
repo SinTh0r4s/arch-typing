@@ -5,6 +5,7 @@ from pathlib import Path
 
 from arch_typing.facts.builder import build_vast
 from arch_typing.facts.config import Config, UserConfig
+from arch_typing.facts.inference_engine import infer_components
 from arch_typing.facts.printer import vast_to_str
 from arch_typing.facts.raw_facts import load
 
@@ -21,6 +22,8 @@ def main() -> None:
     config = UserConfig(selected_namespaces={"demo"})
     vast = build_vast(Config.from_user_config(config), load(path))
     _logger.info(f"VAST for 'demo':\n{vast_to_str(vast)}")
+    module_members = infer_components(vast)
+    pass
 
 
 if __name__ == "__main__":
