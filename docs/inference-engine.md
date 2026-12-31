@@ -1,6 +1,6 @@
 # Inference engine
 
-The engine derives components from type facts plus contracts, each with a kind and a scope. Its output is a data artifact, a JSON file that describes the inferred architectural abstraction.
+The engine derives components from type facts plus contracts, each with a kind and a scope. Its output is a data artifact, a JSON file that describes the inferred architectural abstraction. Its structure is defined in [Component document](component-document.md).
 
 ## Concepts
 
@@ -12,6 +12,8 @@ These definitions describe what each concept represents:
 - **Scope.** The measure of architectural significance. Closures and components nest fully inside those of the next wider scope.
 
 A type is architecturally significant either because it is declared so by a developer or architect, in code or in a stub, or because the engine infers it. Inferred significance means exactly one thing: a promoted closure.
+
+Third-party packages and the standard library are components too. A closure still ends there, and each package appears as one component on the other side.
 
 ## Contract declaration
 

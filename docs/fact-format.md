@@ -10,8 +10,9 @@ The fact format is the JSON that every language’s extractor writes and the inf
 
 ```ts
 interface FactFile {
-    formatVersion: string;
+    formatVersion: '0.1';
     language: string;
+    revision?: string;     // git commit the code references belong to
     facts: Fact[];
 }
 ```
@@ -26,7 +27,7 @@ interface Declaration {
     owner?: string;        // id of the enclosing declaration, absent at the top
     name: string;
     isPublic: boolean;
-    isExternal: boolean;
+    externalPackage?: string;    // only on standard library and third-party code
     reference?: CodeReference;
 }
 
@@ -61,7 +62,7 @@ interface PropertyFact extends Declaration {
 - **id** is the fully qualified name, extended by the signature where overloads share a name. It is unique, and readable enough to be written in an architectural stub. The engine compares ids but never takes them apart; structure comes from `owner`.
 - **class** covers every type declaration: classes, structs, interfaces, protocols, traits, enums and aliases.
 - **isPublic** means the declaration is part of the public signature. Each extractor maps its language’s visibility levels, such as protected or package-private, onto it.
-- **isExternal** marks the standard library and third-party code, where closures and components end. An external declaration is included when the code refers to it.
+- **externalPackage** names the package of standard library and third-party code, where closures and components end. The engine groups external declarations by it. The standard library is always named `stdlib`, so the visualizer can hide it. An external declaration is included when the code refers to it.
 
 ### Types
 
@@ -82,7 +83,7 @@ A constructor is a function with `isConstructor` set, owned by the class it crea
 
 A type alias is a class fact whose `aliasOf` lists the types it stands for.
 
-- The closure search continues from the alias to the types in `aliasOf`.
+- The engine keeps an alias as its own type and does not resolve it. The closure search stops at the alias and does not follow `aliasOf`, which only records what the alias stands for.
 - Supertype facts and constructor calls point to the real class, never to the alias.
 - A widely used alias can be promoted to a closure with no implementation behind it. That noise is accepted for now.
 
