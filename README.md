@@ -1,5 +1,8 @@
 # arch-typing-engine
 
+> [!IMPORTANT]
+> Entirely vibe-coded to experiment with the envisioned algorithm
+
 arch-typing derives a software architecture from the code itself, using type information and a deterministic algorithm. This monorepo reads the facts of a TypeScript project, derives components and their interfaces from them, and shows the result. Extractors for other languages can write the same facts.
 
 ## Packages
