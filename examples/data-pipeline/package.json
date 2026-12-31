@@ -1,0 +1,19 @@
+{
+  "name": "@arch-typing/example-data-pipeline",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A small weather data pipeline to try the analysis on",
+  "type": "module",
+  "scripts": {
+    "start": "tsc -b ../../packages/decorators . && node dist/main.js"
+  },
+  "dependencies": {
+    "@arch-typing/decorators": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@arch-typing/engine": "workspace:*",
+    "@arch-typing/extractor-typescript": "workspace:*",
+    "@arch-typing/schema": "workspace:*"
+  }
+}

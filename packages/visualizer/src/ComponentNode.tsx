@@ -1,18 +1,19 @@
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
-import { describe, type GraphNode, kindOf } from './graph.js';
+import { type Box, describe, kindOf, type Port } from './graph.js';
 
 export type ComponentNodeData = {
-    node: GraphNode;
+    box: Box;
     innerCount: number;
     dimmed: boolean;
     selected: boolean;
     onToggle: (componentId: string) => void;
 };
 export type ComponentFlowNode = Node<ComponentNodeData>;
+export type PortFlowNode = Node<{ port: Port; dimmed: boolean; highlighted: boolean }>;
 
 /** A closed component, or the component's own interface inside its expanded group. */
 export function ComponentNode({ data }: NodeProps<ComponentFlowNode>) {
-    const { component, type } = data.node;
+    const { component, type } = data.box;
     return (
         <div
             className={`node ${kindOf(component)}`}
@@ -46,11 +47,23 @@ export function ComponentNode({ data }: NodeProps<ComponentFlowNode>) {
     );
 }
 
+/** The dot where the arrows inside an expanded component join the arrow outside. */
+export function PortNode({ data }: NodeProps<PortFlowNode>) {
+    return (
+        <div className="port" data-dimmed={data.dimmed} data-highlighted={data.highlighted}>
+            <Handle type="target" position={Position.Left} isConnectable={false} />
+            <Handle type="source" position={Position.Right} isConnectable={false} />
+        </div>
+    );
+}
+
 /** An expanded component. Its inner components are drawn on top of it. */
-export function GroupNode({ data }: NodeProps<ComponentFlowNode>) {
-    const { component } = data.node;
+export function ExpandedNode({ data }: NodeProps<ComponentFlowNode>) {
+    const { component } = data.box;
     return (
         <div className={`group ${kindOf(component)}`} data-dimmed={data.dimmed} data-selected={data.selected}>
+            <Handle type="target" position={Position.Left} isConnectable={false} />
+            <Handle type="source" position={Position.Right} isConnectable={false} />
             <div className="group-header">
                 <div className="node-name" title={component.id}>
                     {component.name}

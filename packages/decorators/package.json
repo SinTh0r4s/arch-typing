@@ -1,0 +1,10 @@
+{
+  "name": "@arch-typing/decorators",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Decorators that mark contracts in TypeScript code",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  }
+}

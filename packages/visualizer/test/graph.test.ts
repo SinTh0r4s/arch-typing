@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { type ComponentDocument, componentDocumentSchema } from '@arch-typing/schema';
 import { describe, expect, it } from 'vitest';
-import { buildGraph, type Filters, type GraphNode, interfaceId, walk } from '../src/graph.js';
+import { buildGraph, type Filters, interfaceId, type Level, walk } from '../src/graph.js';
 import { layoutGraph } from '../src/layout.js';
 
 const document: ComponentDocument = componentDocumentSchema.parse(
@@ -10,7 +10,8 @@ const document: ComponentDocument = componentDocumentSchema.parse(
 const components = [...walk(document.components)];
 const all: Filters = { ambient: true, packages: true, standardLibrary: true };
 const PAYMENT = 'shop.payment.PaymentService';
-const flatten = (nodes: GraphNode[]): GraphNode[] => nodes.flatMap((node) => [node, ...flatten(node.children)]);
+const levels = (level: Level): Level[] => [level, ...level.boxes.flatMap((box) => (box.inner ? levels(box.inner) : []))];
+const everything = new Set(components.map((component) => component.id));
 
 describe('sample data', () => {
     it('has unique ids and no dangling references', () => {
@@ -33,16 +34,16 @@ describe('sample data', () => {
 
 describe('buildGraph', () => {
     it('starts with the top level only', () => {
-        const { nodes } = buildGraph(document, new Set(), all);
-        expect(nodes.map((node) => node.id)).toEqual(document.components.map((component) => component.id));
-        expect(nodes.every((node) => node.type === 'component')).toBe(true);
+        const { boxes } = buildGraph(document, new Set(), all);
+        expect(boxes.map((box) => box.id)).toEqual(document.components.map((component) => component.id));
+        expect(boxes.every((box) => box.type === 'component')).toBe(true);
     });
 
     it('expands only the chosen component', () => {
-        const { nodes } = buildGraph(document, new Set([PAYMENT]), all);
-        expect(nodes.filter((node) => node.type === 'group').map((node) => node.id)).toEqual([PAYMENT]);
-        const payment = nodes.find((node) => node.id === PAYMENT)!;
-        expect(payment.children.map((node) => node.type)).toEqual(['interface', ...payment.component.components.map(() => 'component')]);
+        const { boxes } = buildGraph(document, new Set([PAYMENT]), all);
+        expect(boxes.filter((box) => box.inner).map((box) => box.id)).toEqual([PAYMENT]);
+        const payment = boxes.find((box) => box.id === PAYMENT)!;
+        expect(payment.inner!.boxes.map((box) => box.type)).toEqual(['interface', ...payment.component.components.map(() => 'component')]);
     });
 
     it('draws uses of hidden inner components on the closed component', () => {
@@ -51,38 +52,70 @@ describe('buildGraph', () => {
         expect(edge?.uses.map((use) => use.from)).toEqual(['shop.payment.stripe.StripeGateway.capture']);
     });
 
-    it('keeps every use between different visible boxes', () => {
-        const everything = new Set(components.map((component) => component.id));
-        const graph = buildGraph(document, everything, all);
-        const drawn = graph.edges.flatMap((edge) => edge.uses).length;
-        expect(drawn).toBe(components.flatMap((component) => component.uses).length);
-        expect(graph.edges.some((edge) => edge.source === interfaceId(PAYMENT))).toBe(true);
+    it('keeps the arrows outside the same when a component opens', () => {
+        const arrows = (expanded: string[]) => buildGraph(document, new Set(expanded), all).edges.map(({ id, uses }) => [id, uses.length]);
+        expect(arrows([...everything])).toEqual(arrows([]));
+    });
+
+    it('continues every arrow at a port with exactly the same uses', () => {
+        const open = levels(buildGraph(document, everything, all));
+        const edges = new Map(open.flatMap((level) => level.edges).map((edge) => [edge.id, edge]));
+        let checked = 0;
+        for (const level of open) {
+            for (const port of level.ports) {
+                const inside = level.edges.filter((edge) => edge.source === port.id || edge.target === port.id).flatMap((edge) => edge.uses);
+                expect(new Set(inside)).toEqual(new Set(edges.get(port.edgeId)!.uses));
+                checked++;
+            }
+        }
+        expect(checked).toBeGreaterThan(20);
+        expect([...edges.values()].some((edge) => edge.source === interfaceId(PAYMENT))).toBe(true);
     });
 
     it('hides filtered components and their arrows', () => {
-        const { nodes, edges } = buildGraph(document, new Set(), { ambient: false, packages: false, standardLibrary: false });
-        expect(nodes.some((node) => node.component.external || node.component.kind === 'ambient')).toBe(false);
-        const ids = new Set(nodes.map((node) => node.id));
+        const { boxes, edges } = buildGraph(document, new Set(), { ambient: false, packages: false, standardLibrary: false });
+        expect(boxes.some((box) => box.component.external || box.component.kind === 'ambient')).toBe(false);
+        const ids = new Set(boxes.map((box) => box.id));
         for (const edge of edges) expect(ids.has(edge.source) && ids.has(edge.target)).toBe(true);
     });
 });
 
 describe('layoutGraph', () => {
-    it('places every box and routes every arrow, also with nested expansion', async () => {
-        const graph = buildGraph(document, new Set(components.map((component) => component.id)), all);
+    it('connects every arrow to its box or port, also with nested expansion', async () => {
+        const graph = buildGraph(document, everything, all);
         const layout = await layoutGraph(graph);
-        expect(layout.nodes).toHaveLength(flatten(graph.nodes).length);
-        expect(layout.edges.every((edge) => edge.points.length >= 2)).toBe(true);
-
-        // Arrow coordinates must be on the same canvas as the boxes they connect.
-        const byId = new Map(layout.nodes.map((placed) => [placed.node.id, placed]));
+        const byId = new Map(layout.nodes.map((node) => [node.id, node]));
+        expect(layout.nodes).toHaveLength(levels(graph).flatMap((level) => [...level.boxes, ...level.ports]).length);
         for (const { edge, points } of layout.edges) {
-            const source = byId.get(edge.source)!;
-            const start = points[0]!;
-            expect(start.x).toBeGreaterThanOrEqual(source.absolute.x - 1);
-            expect(start.x).toBeLessThanOrEqual(source.absolute.x + source.width + 1);
-            expect(start.y).toBeGreaterThanOrEqual(source.absolute.y - 1);
-            expect(start.y).toBeLessThanOrEqual(source.absolute.y + source.height + 1);
+            for (const [id, point] of [[edge.source, points[0]!], [edge.target, points.at(-1)!]] as const) {
+                const { absolute, width, height } = byId.get(id)!;
+                expect(point.x).toBeGreaterThanOrEqual(absolute.x - 7);
+                expect(point.x).toBeLessThanOrEqual(absolute.x + width + 7);
+                expect(point.y).toBeGreaterThanOrEqual(absolute.y - 1);
+                expect(point.y).toBeLessThanOrEqual(absolute.y + height + 1);
+            }
+            for (const [index, point] of points.slice(1).entries()) {
+                const isStraight = Math.abs(point.x - points[index]!.x) < 0.1 || Math.abs(point.y - points[index]!.y) < 0.1;
+                expect(isStraight, edge.id).toBe(true);
+            }
         }
+        for (const a of layout.nodes) {
+            for (const b of layout.nodes) {
+                if (a === b || a.parentId !== b.parentId || a.content.type === 'port' || b.content.type === 'port') continue;
+                const apart =
+                    a.absolute.x + a.width <= b.absolute.x || b.absolute.x + b.width <= a.absolute.x ||
+                    a.absolute.y + a.height <= b.absolute.y || b.absolute.y + b.height <= a.absolute.y;
+                expect(apart, `${a.id} and ${b.id}`).toBe(true);
+            }
+        }
+    });
+
+    it('keeps the arrangement around a component that opens', async () => {
+        const arrange = async (expanded: string[]) => {
+            const { nodes } = await layoutGraph(buildGraph(document, new Set(expanded), all));
+            const boxes = nodes.filter((node) => node.parentId === undefined);
+            return boxes.map((a) => boxes.filter((b) => b.absolute.x + b.width <= a.absolute.x).map((b) => b.id).sort());
+        };
+        expect(await arrange([PAYMENT, 'shop.ordering.OrderService'])).toEqual(await arrange([]));
     });
 });

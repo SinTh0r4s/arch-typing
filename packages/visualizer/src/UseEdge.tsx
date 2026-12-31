@@ -1,7 +1,7 @@
 import { type Edge, EdgeLabelRenderer, type EdgeProps } from '@xyflow/react';
 import type { PlacedEdge, Point } from './layout.js';
 
-export type UseEdgeData = { placed: PlacedEdge; dimmed: boolean; highlighted: boolean; onSelect: () => void };
+export type UseEdgeData = { placed: PlacedEdge; endsAtPort: boolean; dimmed: boolean; highlighted: boolean; onSelect: () => void };
 export type UseFlowEdge = Edge<UseEdgeData>;
 
 const RADIUS = 8;
@@ -30,7 +30,7 @@ function towards(from: Point, to: Point): Point {
 
 export function UseEdge({ data }: EdgeProps<UseFlowEdge>) {
     if (!data) return null;
-    const { placed, dimmed, highlighted, onSelect } = data;
+    const { placed, endsAtPort, dimmed, highlighted, onSelect } = data;
     const { uses } = placed.edge;
     const path = toPath(placed.points);
     const inheritance = uses.every((use) => use.kind === 'supertype');
@@ -42,7 +42,7 @@ export function UseEdge({ data }: EdgeProps<UseFlowEdge>) {
                 data-dimmed={dimmed}
                 data-highlighted={highlighted}
                 data-inheritance={inheritance}
-                markerEnd={highlighted ? 'url(#arrow-highlighted)' : 'url(#arrow)'}
+                markerEnd={endsAtPort ? undefined : highlighted ? 'url(#arrow-highlighted)' : 'url(#arrow)'}
             />
             <path className="react-flow__edge-interaction" d={path} fill="none" strokeOpacity={0} strokeWidth={14} />
             {placed.label && (

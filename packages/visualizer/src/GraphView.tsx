@@ -1,15 +1,16 @@
-import type { ComponentDocument } from '@arch-typing/schema';
+import type { ComponentDocument, Use } from '@arch-typing/schema';
 import { Background, Controls, MiniMap, ReactFlow, useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type ComponentFlowNode, ComponentNode, GroupNode } from './ComponentNode.js';
+import { type ComponentFlowNode, ComponentNode, ExpandedNode, PortNode, type PortFlowNode } from './ComponentNode.js';
 import { ComponentDetails, EdgeDetails } from './Details.js';
 import { buildGraph, type Filters, isShown, kindOf, walk } from './graph.js';
 import { type Layout, layoutGraph, type Point } from './layout.js';
 import { UseEdge, type UseFlowEdge } from './UseEdge.js';
 
-const nodeTypes = { component: ComponentNode, interface: ComponentNode, expanded: GroupNode };
+const nodeTypes = { component: ComponentNode, interface: ComponentNode, expanded: ExpandedNode, port: PortNode };
 const edgeTypes = { use: UseEdge };
 
+type FlowNode = ComponentFlowNode | PortFlowNode;
 type Selection = { type: 'node' | 'edge'; id: string };
 
 export function GraphView({ document, filters }: { document: ComponentDocument; filters: Filters }) {
@@ -36,7 +37,7 @@ export function GraphView({ document, filters }: { document: ComponentDocument; 
 
                 const held = anchor.current;
                 anchor.current = undefined;
-                const moved = held && next.nodes.find((placed) => placed.node.id === held.id);
+                const moved = held && next.nodes.find((placed) => placed.id === held.id);
                 if (first) {
                     requestAnimationFrame(() => void flow.fitView({ padding: '32px' }));
                 } else if (held && moved) {
@@ -56,7 +57,7 @@ export function GraphView({ document, filters }: { document: ComponentDocument; 
     }, [document, expanded, filters, flow]);
 
     const toggle = useCallback((id: string) => {
-        const placed = layoutRef.current?.nodes.find(({ node }) => node.id === id);
+        const placed = layoutRef.current?.nodes.find((node) => node.id === id);
         anchor.current = placed && { id, position: placed.absolute };
         setSelection(undefined);
         setExpanded((previous) => {
@@ -69,45 +70,52 @@ export function GraphView({ document, filters }: { document: ComponentDocument; 
     const { nodes, edges } = useMemo(() => {
         if (!layout) return { nodes: [], edges: [] };
 
-        // Selecting something keeps it and everything connected to it, and fades the rest.
+        // Selecting something follows its uses through all ports and fades everything else.
+        const parents = new Map(layout.nodes.map((placed) => [placed.id, placed.parentId]));
         const lit = new Set<string>();
         const litEdges = new Set<string>();
-        if (selection) {
-            const parents = new Map(layout.nodes.map((placed) => [placed.node.id, placed.parentId]));
+        const light = (id: string) => {
+            for (let node: string | undefined = id; node !== undefined; node = parents.get(node)) lit.add(node);
+        };
+        const selectedUses = new Set<Use>();
+        if (selection?.type === 'edge') {
+            layout.edges.find(({ edge }) => edge.id === selection.id)?.edge.uses.forEach((use) => selectedUses.add(use));
+        } else if (selection) {
             const isInside = (id: string | undefined): boolean =>
                 id !== undefined && (id === selection.id || isInside(parents.get(id)));
-            const light = (id: string | undefined) => {
-                for (let node = id; node !== undefined; node = parents.get(node)) lit.add(node);
-            };
-            for (const { node } of layout.nodes) if (isInside(node.id)) light(node.id);
+            for (const { id } of layout.nodes) if (isInside(id)) light(id);
             for (const { edge } of layout.edges) {
-                if (selection.type === 'edge' ? edge.id === selection.id : isInside(edge.source) || isInside(edge.target)) {
-                    litEdges.add(edge.id);
-                    light(edge.source);
-                    light(edge.target);
-                }
+                if (isInside(edge.source) || isInside(edge.target)) edge.uses.forEach((use) => selectedUses.add(use));
             }
         }
+        for (const { edge } of layout.edges) {
+            if (!edge.uses.some((use) => selectedUses.has(use))) continue;
+            litEdges.add(edge.id);
+            light(edge.source);
+            light(edge.target);
+        }
 
-        const nodes = layout.nodes.map(
-            ({ node, parentId, position, width, height }): ComponentFlowNode => ({
-                id: node.id,
-                // React Flow has a built-in type called "group", with its own frame.
-                type: node.type === 'group' ? 'expanded' : node.type,
-                position,
-                width,
-                height,
-                ...(parentId !== undefined && { parentId }),
-                zIndex: node.type === 'group' ? 0 : 2,
+        const nodes = layout.nodes.map(({ id, content, parentId, position, width, height }): FlowNode => {
+            const dimmed = selection !== undefined && !lit.has(id);
+            const placement = { id, position, width, height, ...(parentId !== undefined && { parentId }) };
+            if (content.type === 'port') {
+                const data = { port: content.port, dimmed, highlighted: selection !== undefined && !dimmed };
+                return { ...placement, type: 'port', zIndex: 3, data };
+            }
+            const { box } = content;
+            return {
+                ...placement,
+                type: box.type,
+                zIndex: box.type === 'expanded' ? 0 : 2,
                 data: {
-                    node,
-                    innerCount: node.component.components.filter((child) => isShown(child, filters)).length,
-                    dimmed: selection !== undefined && !lit.has(node.id),
-                    selected: selection?.id === node.id,
+                    box,
+                    innerCount: box.component.components.filter((child) => isShown(child, filters)).length,
+                    dimmed,
+                    selected: selection?.id === id,
                     onToggle: toggle,
                 },
-            }),
-        );
+            };
+        });
         const edges = layout.edges.map(
             (placed): UseFlowEdge => ({
                 id: placed.edge.id,
@@ -117,6 +125,7 @@ export function GraphView({ document, filters }: { document: ComponentDocument; 
                 zIndex: 1,
                 data: {
                     placed,
+                    endsAtPort: layout.nodes.some(({ id, content }) => id === placed.edge.target && content.type === 'port'),
                     dimmed: selection !== undefined && !litEdges.has(placed.edge.id),
                     highlighted: litEdges.has(placed.edge.id),
                     onSelect: () => setSelection({ type: 'edge', id: placed.edge.id }),
@@ -126,9 +135,9 @@ export function GraphView({ document, filters }: { document: ComponentDocument; 
         return { nodes, edges };
     }, [layout, selection, filters, toggle]);
 
-    const selectedNode = selection && layout?.nodes.find(({ node }) => node.id === selection.id)?.node;
+    const selectedContent = selection && layout?.nodes.find(({ id }) => id === selection.id)?.content;
+    const selectedBox = selectedContent?.type === 'box' ? selectedContent.box : undefined;
     const selectedEdge = selection && layout?.edges.find(({ edge }) => edge.id === selection.id)?.edge;
-    const componentOf = (nodeId: string) => layout!.nodes.find(({ node }) => node.id === nodeId)!.node.component;
 
     return (
         <div className="graph">
@@ -151,7 +160,10 @@ export function GraphView({ document, filters }: { document: ComponentDocument; 
                 maxZoom={2}
                 nodesDraggable={false}
                 nodesConnectable={false}
-                onNodeClick={(_, node) => setSelection({ type: 'node', id: node.id })}
+                onNodeClick={(_, node) =>
+                    // A dot stands for the arrow that continues outside.
+                    setSelection('port' in node.data ? { type: 'edge', id: node.data.port.edgeId } : { type: 'node', id: node.id })
+                }
                 onEdgeClick={(_, edge) => setSelection({ type: 'edge', id: edge.id })}
                 onPaneClick={() => setSelection(undefined)}
             >
@@ -161,22 +173,21 @@ export function GraphView({ document, filters }: { document: ComponentDocument; 
                     style={{ width: 160, height: 104 }}
                     pannable
                     zoomable
-                    nodeClassName={(node) => `minimap-${node.type} ${kindOf((node as ComponentFlowNode).data.node.component)}`}
+                    nodeClassName={(node) => {
+                        const { data } = node as FlowNode;
+                        return 'box' in data ? `minimap-${node.type} ${kindOf(data.box.component)}` : 'minimap-port';
+                    }}
                 />
             </ReactFlow>
             {error && <p className="message error">The layout failed: {error}</p>}
-            {(selectedNode || selectedEdge) && (
+            {(selectedBox || selectedEdge) && (
                 <aside className="details">
                     <button type="button" className="close" aria-label="Close details" onClick={() => setSelection(undefined)}>
                         ×
                     </button>
-                    {selectedNode && <ComponentDetails component={selectedNode.component} components={components} />}
+                    {selectedBox && <ComponentDetails component={selectedBox.component} components={components} />}
                     {selectedEdge && (
-                        <EdgeDetails
-                            from={componentOf(selectedEdge.source)}
-                            to={componentOf(selectedEdge.target)}
-                            uses={selectedEdge.uses}
-                        />
+                        <EdgeDetails from={selectedEdge.from} to={selectedEdge.to} uses={selectedEdge.uses} />
                     )}
                 </aside>
             )}

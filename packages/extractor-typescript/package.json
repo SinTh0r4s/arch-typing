@@ -1,0 +1,11 @@
+{
+  "name": "@arch-typing/extractor-typescript",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reads the facts of a TypeScript project",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  },
+  "dependencies": { "@arch-typing/schema": "workspace:*", "typescript": "^7.1.2" }
+}

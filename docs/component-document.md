@@ -101,5 +101,5 @@ The standard library and each third-party package are components with `external`
 
 ## Open questions
 
-- **Which component is a shared one nested in?** Suggestion: the narrowest component of a wider scope that contains all its users, or the top level if there is none.
+- **Which component is a shared one nested in?** For now: the narrowest component of a wider scope that contains all its users, or the top level if there is none. A variant that no code creates stays next to its contract. One user elsewhere is enough to move a component out of its parent, even where that use is a violation.
 - **Where do free functions that touch contracted code belong?** For now they are unassigned, so a connection running through one does not show up.

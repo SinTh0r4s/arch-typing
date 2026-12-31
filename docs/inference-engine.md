@@ -84,3 +84,17 @@ Inference runs in two phases. First, all closures are built from signatures alon
    Every promotion sends the algorithm back to step 3, and the steps repeat until nothing is promoted any more. Speed is not a concern yet; the goal for now is a working algorithm.
 
 Inference never fails and never judges. It always produces a result, even where an internal closure ends up used from outside its parent; finding such violations is the job of a linter running over the result later.
+
+## Choices in the prototype
+
+The steps above leave some details open. The prototype settles them like this:
+
+- **Absorbed promotions.** If a type promoted in step 4 is only used by another promoted closure, it becomes part of that closure. A cycle of shared types becomes one promoted closure, named after its first type in alphabetical order.
+- **Order in step 6.** If a type is used through another one that also needs a promotion, the other one is promoted first. For unreached code, only its root becomes a closure.
+- **Where constructors lead nowhere.** The search then uses the callers of the type's other functions, the types that implement or extend it, and the type it is declared in. A type with none of these counts as unreached, for example an enum that only private code mentions.
+- **Unreached closures** take the widest scope and are public.
+- **Kinds.** Inherited properties count as exposed, and an alias is data. A variant does not take over the kind of its contract, so a variant of an ambient contract is a service or data.
+- **Internal.** A contract that says nothing about it is not internal.
+- **Scopes without a value** are an input error, because the engine cannot order them.
+
+Architectural stubs are not read yet.

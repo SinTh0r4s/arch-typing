@@ -7,10 +7,14 @@
     "node": ">=22"
   },
   "scripts": {
+    "analyze": "tsc -b && node scripts/analyze.mjs",
+    "extract": "tsc -b && node packages/extractor-typescript/dist/cli.js",
+    "infer": "tsc -b && node packages/engine/dist/cli.js",
+    "infer:sample": "tsc -b && node packages/engine/dist/cli.js packages/engine/samples/webshop-facts.json webshop-result.json",
     "visualize": "node packages/visualizer/scripts/start.mjs",
     "visualize:sample": "node packages/visualizer/scripts/start.mjs packages/visualizer/samples/webshop.json",
     "build": "tsc -b && pnpm --filter @arch-typing/schema generate && pnpm --filter @arch-typing/visualizer build",
-    "typecheck": "tsc -b && tsc -p packages/schema/tsconfig.test.json && tsc -p packages/visualizer",
+    "typecheck": "tsc -b && tsc -p packages/schema/tsconfig.test.json && tsc -p packages/engine/tsconfig.test.json && tsc -p packages/extractor-typescript/tsconfig.test.json && tsc -p examples/data-pipeline/tsconfig.test.json && tsc -p packages/visualizer",
     "test": "tsc -b && vitest run"
   },
   "devDependencies": {
